@@ -2,8 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import libxmljs from 'libxmljs2';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { XmlDocument, XsdValidator } from 'libxml2-wasm';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 import { FileSystemNode } from '../types.js';
 
@@ -16,7 +16,19 @@ const __dirname = path.dirname(__filename);
 describe('XmlFormatter XSD Validation', () => {
   let formatter: XmlFormatter;
   let mockOutputData: OutputData;
-  let xsdSchema: libxmljs.Document;
+  let schema: XmlDocument;
+  let validator: XsdValidator;
+
+  beforeAll(() => {
+    const xsdPath = path.resolve(__dirname, '../schemas/repository/v1/repository.xsd');
+    schema = XmlDocument.fromString(fs.readFileSync(xsdPath, 'utf-8'));
+    validator = XsdValidator.fromDoc(schema);
+  });
+
+  afterAll(() => {
+    validator?.dispose();
+    schema?.dispose();
+  });
 
   beforeEach(() => {
     formatter = new XmlFormatter();
@@ -37,11 +49,6 @@ describe('XmlFormatter XSD Validation', () => {
       },
       filesCount: 0,
     };
-
-    // Load the XSD schema
-    const xsdPath = path.resolve(__dirname, '../schemas/repository/v1/repository.xsd');
-    const xsdContent = fs.readFileSync(xsdPath, 'utf-8');
-    xsdSchema = libxmljs.parseXml(xsdContent);
   });
 
   test('should produce valid XML according to XSD schema', () => {
@@ -100,14 +107,8 @@ describe('XmlFormatter XSD Validation', () => {
     };
 
     const xmlOutput = formatter.format(mockOutputData);
-    const xmlDoc = libxmljs.parseXml(xmlOutput);
-
-    // Validate against XSD schema
-    const isValid = xmlDoc.validate(xsdSchema);
-    const validationErrors = xmlDoc.validationErrors;
-
-    expect(isValid).toBe(true);
-    expect(validationErrors).toHaveLength(0);
+    using xmlDoc = XmlDocument.fromString(xmlOutput);
+    expect(() => validator.validate(xmlDoc)).not.toThrow();
   });
 
   test('should produce valid XML with file contents', () => {
@@ -153,14 +154,8 @@ describe('XmlFormatter XSD Validation', () => {
     mockOutputData.filePaths = filePaths;
 
     const xmlOutput = formatter.format(mockOutputData);
-    const xmlDoc = libxmljs.parseXml(xmlOutput);
-
-    // Validate against XSD schema
-    const isValid = xmlDoc.validate(xsdSchema);
-    const validationErrors = xmlDoc.validationErrors;
-
-    expect(isValid).toBe(true);
-    expect(validationErrors).toHaveLength(0);
+    using xmlDoc = XmlDocument.fromString(xmlOutput);
+    expect(() => validator.validate(xmlDoc)).not.toThrow();
   });
 
   test('should produce valid XML with all optional fields', () => {
@@ -207,18 +202,8 @@ describe('XmlFormatter XSD Validation', () => {
     };
 
     const xmlOutput = formatter.format(mockOutputData);
-    const xmlDoc = libxmljs.parseXml(xmlOutput);
-
-    // Validate against XSD schema
-    const isValid = xmlDoc.validate(xsdSchema);
-    const validationErrors = xmlDoc.validationErrors;
-
-    if (!isValid) {
-      console.error('Validation errors:', validationErrors);
-    }
-
-    expect(isValid).toBe(true);
-    expect(validationErrors).toHaveLength(0);
+    using xmlDoc = XmlDocument.fromString(xmlOutput);
+    expect(() => validator.validate(xmlDoc)).not.toThrow();
   });
 
   test('should produce valid XML with minimal data', () => {
@@ -227,14 +212,8 @@ describe('XmlFormatter XSD Validation', () => {
     mockOutputData.args.printLoc = false;
 
     const xmlOutput = formatter.format(mockOutputData);
-    const xmlDoc = libxmljs.parseXml(xmlOutput);
-
-    // Validate against XSD schema
-    const isValid = xmlDoc.validate(xsdSchema);
-    const validationErrors = xmlDoc.validationErrors;
-
-    expect(isValid).toBe(true);
-    expect(validationErrors).toHaveLength(0);
+    using xmlDoc = XmlDocument.fromString(xmlOutput);
+    expect(() => validator.validate(xmlDoc)).not.toThrow();
   });
 
   test('should handle special characters in XML content', () => {
@@ -259,14 +238,8 @@ describe('XmlFormatter XSD Validation', () => {
     mockOutputData.filePaths = filePaths;
 
     const xmlOutput = formatter.format(mockOutputData);
-    const xmlDoc = libxmljs.parseXml(xmlOutput);
-
-    // Validate against XSD schema
-    const isValid = xmlDoc.validate(xsdSchema);
-    const validationErrors = xmlDoc.validationErrors;
-
-    expect(isValid).toBe(true);
-    expect(validationErrors).toHaveLength(0);
+    using xmlDoc = XmlDocument.fromString(xmlOutput);
+    expect(() => validator.validate(xmlDoc)).not.toThrow();
 
     // Verify special characters are properly escaped
     expect(xmlOutput).toContain('&amp;');
